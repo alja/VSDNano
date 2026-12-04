@@ -59,6 +59,12 @@ public:
    // collection the table view shows at startup, if there is one with that
    // name; empty for the first collection
    virtual std::string GetTableCollection() { return ""; }
+
+   // trigger bits, e.g. HLT_IsoMu24; a provider without them keeps the defaults
+   virtual bool HasTriggers() { return false; }
+
+   // names of the triggers that fired in the event at eventIdx
+   virtual void GetFiredTriggers(Long64_t /*eventIdx*/, std::vector<std::string> &names) { names.clear(); }
 };
 
 #endif
