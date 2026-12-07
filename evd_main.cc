@@ -30,6 +30,7 @@
 #include "FWCollectionManager.h"
 #include "FWEventManager.h"
 #include "FWInvMassDialog.cc"
+#include "FWTriggerTable.h"
 
 // globals
 //ROOT::Experimental::REveManager* eveMng;
@@ -38,6 +39,7 @@ ROOT::Experimental::REveProjectionManager* mngRhoZGeo;
 ROOT::Experimental::REveProjectionManager* mngRPhi;
 ROOT::Experimental::REveProjectionAxis* axisRPhi;
 ROOT::Experimental::REveProjectionAxis* axisRhoZ;
+FWTriggerTable *triggerTable = nullptr; // only when the provider has triggers
 ROOT::Experimental::REveViewContext* viewContext;
 ROOT::Experimental::REveCaloDataHist* caloData;
 
@@ -320,6 +322,17 @@ void createScenesAndViews(FWProvider *prov)
       tableScene->AddElement(viewContext->GetTableViewInfo());
    }
 
+   // Triggers: the names of the triggers that fired in the event, in their own
+   // view, not as a collection
+   if (prov->HasTriggers()) {
+      auto triggerScene  = gEve->SpawnNewScene("Triggers", "Triggers");
+      auto triggerViewer = gEve->SpawnNewViewer("Triggers", "Trigger View");
+      triggerViewer->SetViewType("TriggerTable");
+      triggerViewer->AddScene(triggerScene);
+      triggerTable = new FWTriggerTable(prov);
+      triggerScene->AddElement(triggerTable);
+   }
+
     //((REveViewer*)(gEve->GetViewers()->FirstChild()))->SetMandatory(false);
 }
 
@@ -352,6 +365,7 @@ void evd_run(FWProvider *prov, const std::string &baseDir = ".")
    collectionMng->m_axisRhoZ = axisRhoZ;
 
    auto eventMng = new EventManager(collectionMng, prov);
+   eventMng->SetTriggerTable(triggerTable);
    TClass::GetClass("EventManager", true);
    gEve->GetWorld()->AddElement(eventMng);
 
@@ -415,6 +429,9 @@ void evd_run(FWProvider *prov, const std::string &baseDir = ".")
       if (auto v = findViewer(name))
          bottom->AddViewer(v);
    }
+   // a list of names: narrower than the other views
+   if (auto v = findViewer("Triggers"))
+      bottom->AddViewer(v, 0.5);
 
    gEnv->SetValue("WebEve.DisableShow", 1);
    gEve->Show();

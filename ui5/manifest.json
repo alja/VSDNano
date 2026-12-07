@@ -47,6 +47,10 @@
                 "name": "Table",
                 "pattern": "table/:viewName:",
                 "target": ["Table"]
+            }, {
+                "name": "TriggerTable",
+                "pattern": "triggertable/:viewName:",
+                "target": ["TriggerTable"]
             }],
             "targets": {
                 "MyMain": {
@@ -65,6 +69,11 @@
                     "viewPath": "rootui5.eve7.view", 
                     "clearAggregation": false,
                     "viewName": "EveTable"
+                },
+                "TriggerTable": {
+                    "transition": "slide",
+                    "clearAggregation": false,
+                    "viewName": "TriggerTable"
                 }
 
             }

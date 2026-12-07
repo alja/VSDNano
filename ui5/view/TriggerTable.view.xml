@@ -1,0 +1,40 @@
+<mvc:View
+    controllerName="custom.controller.TriggerTable"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns:t="sap.ui.table"
+    class="sapUiSizeCompact"
+    height="100%">
+   <Toolbar id="tbar">
+      <content>
+         <Label text="Triggers" id="titleLabel" width="100%" textAlign="Center"/>
+         <Button icon="sap-icon://move" press="switchSingle" tooltip="single view"/>
+         <Button icon="sap-icon://decline" press="detachViewer" tooltip="destroy"/>
+      </content>
+   </Toolbar>
+   <FlexBox height="100%" direction="Column">
+      <Toolbar>
+         <layoutData>
+            <FlexItemData baseSize="35px"/>
+         </layoutData>
+         <SearchField id="nameFilter" width="100%" placeholder="Filter by name, e.g. PFJet"
+                      liveChange="onFilterChange"/>
+      </Toolbar>
+      <Text id="summaryLabel" text="" class="sapUiTinyMarginBegin sapUiTinyMarginBottom"/>
+      <t:Table
+         id="triggerTable"
+         selectionMode="None"
+         visibleRowCountMode="Auto"
+         rows="{/rows}">
+         <t:columns>
+            <t:Column sortProperty="name" autoResizable="true">
+               <Label text="Fired trigger"/>
+               <t:template><Text text="{name}" wrapping="false"/></t:template>
+            </t:Column>
+         </t:columns>
+         <t:layoutData>
+            <FlexItemData growFactor="1"/>
+         </t:layoutData>
+      </t:Table>
+   </FlexBox>
+</mvc:View>

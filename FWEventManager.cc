@@ -2,6 +2,7 @@
 #include "FWEventManager.h"
 #include "FWProvider.h"
 #include "FWCollectionManager.h"
+#include "FWTriggerTable.h"
 
 #include <ROOT/REveManager.hxx>
 #include <ROOT/REveSelection.hxx>
@@ -118,6 +119,8 @@ void EventManager::GotoEvent(int id)
     m_event->GotoEvent(id);
     UpdateTitle();
     m_collectionMng->RenewEvent();
+    if (m_triggerTable)
+        m_triggerTable->Update();
     // caloData->DataChanged();
 
     // Restore RhoZ plane angle was last set for this event. default for 0

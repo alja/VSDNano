@@ -237,6 +237,14 @@ let pthis = this;
          this.refreshTables();
       },
 
+      /** The viewer types of this display on top of ROOT's: "TriggerTable" is
+       *  the list of fired triggers (FWTriggerTable.h). */
+      getViewerType: function(elem) {
+         if (elem.ViewType === "TriggerTable")
+            return { view: "custom.view.TriggerTable", route: "TriggerTable" };
+         return MainController.prototype.getViewerType.apply(this, arguments);
+      },
+
       /** Rebuild the Table views, so that their cells use the current getCellText. */
       refreshTables: function() {
          this.mgr.FindViewers().forEach(function(viewer) {

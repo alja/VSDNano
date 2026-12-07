@@ -11,6 +11,7 @@
 
 class CollectionManager;
 class FWProvider;
+class FWTriggerTable;
 
 
 class EventManager : public ROOT::Experimental::REveElement
@@ -18,6 +19,7 @@ class EventManager : public ROOT::Experimental::REveElement
 private:
    CollectionManager    *m_collectionMng{nullptr};
    FWProvider           *m_event{nullptr};
+   FWTriggerTable       *m_triggerTable{nullptr}; // null if the provider has no triggers
    std::chrono::duration<double> m_deltaTime;
    std::thread *m_timerThread{nullptr};
    std::mutex m_mutex;
@@ -39,6 +41,9 @@ private:
 public:
    EventManager(CollectionManager* m, FWProvider* e):REveElement("EventManager"), m_collectionMng(m), m_event(e) {}
    virtual ~EventManager() {}
+
+   // refreshed on every event change
+   void SetTriggerTable(FWTriggerTable *t) { m_triggerTable = t; }
  int WriteCoreJson(nlohmann::json &j, int rnr_offset) override;
    virtual void GotoEvent(int id);
 
