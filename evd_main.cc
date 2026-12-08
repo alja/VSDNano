@@ -323,11 +323,12 @@ void createScenesAndViews(FWProvider *prov)
    }
 
    // Triggers: the names of the triggers that fired in the event, in their own
-   // view, not as a collection
+   // view, not as a collection; not shown at startup, it is in the View menu
    if (prov->HasTriggers()) {
       auto triggerScene  = gEve->SpawnNewScene("Triggers", "Triggers");
       auto triggerViewer = gEve->SpawnNewViewer("Triggers", "Trigger View");
       triggerViewer->SetViewType("TriggerTable");
+      triggerViewer->SetMandatory(false);
       triggerViewer->AddScene(triggerScene);
       triggerTable = new FWTriggerTable(prov);
       triggerScene->AddElement(triggerTable);
