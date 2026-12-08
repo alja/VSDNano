@@ -104,6 +104,8 @@ let pthis = this;
          let refit = () => this.fitFileName();
          this.byId("fileName").addEventDelegate({ onAfterRendering: refit });
          this.byId("fileNav").addEventDelegate({ onAfterRendering: refit });
+         // the filter info widens GoToEvent's group when it shows
+         this.byId("triggerFilterInfo").addEventDelegate({ onAfterRendering: refit });
          window.addEventListener("resize", refit);
       },
 
@@ -211,7 +213,7 @@ let pthis = this;
          // An exception in onEveManagerInit, which calls this, would also keep the
          // Summary from registering for scene changes.
          try {
-            this.showTriggerFilter(parseInt(nevents));
+            this.showTriggerFilter(parseInt(event), parseInt(nevents));
          } catch (e) {
             console.error("showTriggerFilter failed:", e);
          }
@@ -220,12 +222,14 @@ let pthis = this;
       },
 
       /** Trigger filter state, kept on the server (EventManager::setTriggerFilter). */
-      showTriggerFilter: function(nevents) {
+      showTriggerFilter: function(event, nevents) {
          let gui = this.fw2gui;
          let btn = this.byId("triggerFilterBtn");
+         let info = this.byId("triggerFilterInfo");
 
          if (!gui.hasTriggers) {
             btn.setEnabled(false).setTooltip("No trigger results (Triggers branch) in this file");
+            info.setVisible(false);
             return;
          }
          btn.setEnabled(true).setTooltip("Only show events that pass a trigger filter");
@@ -237,8 +241,17 @@ let pthis = this;
          }
 
          let active = gui.filterEnabled && gui.filterExpr && !gui.filterError;
-         btn.setText(active ? "Filter " + gui.filterPassed + "/" + nevents : "Filter");
          btn.setType(active ? "Emphasized" : "Default");
+
+         // e.g. "Event 52/100 · Passed 27/53"; the place among the passing events
+         // counts from 1, a current event that does not pass shows as "–"
+         if (active) {
+            let passed = gui.filterPassed
+               ? "Passed " + (gui.filterPos || "–") + "/" + gui.filterPassed
+               : "No event passes";
+            info.setText("Event " + event + "/" + nevents + " · " + passed);
+         }
+         info.setVisible(!!active);
 
          this.byId("triggerFilterEnable").setState(gui.filterEnabled);
          // only when the server's expression changed, so that typing is not overwritten

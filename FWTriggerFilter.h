@@ -96,6 +96,13 @@ public:
 
    bool Passes(Long64_t e) const { return std::binary_search(m_passed.begin(), m_passed.end(), e); }
 
+   // Place of event e among the passing events, from 1; 0 if e does not pass.
+   Long64_t Position(Long64_t e) const
+   {
+      auto it = std::lower_bound(m_passed.begin(), m_passed.end(), e);
+      return it != m_passed.end() && *it == e ? it - m_passed.begin() + 1 : 0;
+   }
+
    // The passing event closest to e, the later one on a tie; -1 if none passes.
    Long64_t Nearest(Long64_t e) const
    {

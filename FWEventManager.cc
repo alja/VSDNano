@@ -376,6 +376,7 @@ int EventManager::WriteCoreJson(nlohmann::json &j, int rnr_offset)
         j["filterExpr"] = m_triggerFilter->m_expr;
         j["filterError"] = m_triggerFilter->m_error;
         j["filterPassed"] = m_triggerFilter->NumPassed();
+        j["filterPos"] = m_triggerFilter->Position(m_event->GetEventIdx());
     }
     return res;
 }

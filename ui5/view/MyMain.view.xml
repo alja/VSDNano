@@ -158,6 +158,11 @@
                  data has trigger results -->
             <Button id="triggerFilterBtn" text="Filter" icon="sap-icon://filter" enabled="false"
                     class="sapUiSmallMarginEnd" press="onPressTriggerFilter" />
+            <!-- While the filter is on: the current event / all events, and its
+                 place among the passing events / the passing events. Set by
+                 showTriggerFilter. -->
+            <Label id="triggerFilterInfo" design="Bold" visible="false" class="sapUiSmallMarginEnd"
+                   tooltip="Event: index of the current event / number of events.&#10;Passed: place of the current event among the events that pass the filter / number of events that pass" />
             <Label text="GoToEvent:" labelFor="gotoEventInput" />
             <Input id="gotoEventInput" width="5em" type="Number" textAlign="Center" value="0"
                    tooltip="Go to event by index" change="onGotoEventSubmit" />
