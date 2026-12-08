@@ -39,6 +39,34 @@
            </HBox>
          </VBox>
        </Popover>
+       <!-- Opened by the Filter button. The filter is kept on the server
+            (EventManager::setTriggerFilter): the checked triggers and the expression
+            below them are joined with ||. -->
+       <Popover id="triggerFilterPopover" title="Trigger filter" placement="Bottom" contentWidth="24em"
+                class="sapUiResponsivePadding--header">
+         <VBox class="sapUiSmallMargin">
+           <HBox alignItems="Center">
+             <Label text="Filter on:" labelFor="triggerFilterEnable" width="8em"/>
+             <Switch id="triggerFilterEnable" state="false" change="onTriggerFilterChange"/>
+           </HBox>
+           <Label text="Typical triggers (any of them):" class="sapUiSmallMarginTop"/>
+           <!-- filled by makeTypicalTriggerBoxes -->
+           <VBox id="typicalTriggerBox"/>
+           <Label text="Other triggers:" labelFor="triggerFilterInput" class="sapUiSmallMarginTop"/>
+           <Input id="triggerFilterInput" width="100%"
+                  placeholder="HLT_Mu*_Jpsi* || L1_DoubleMu*"
+                  tooltip="HLT paths and L1 seeds, with * and ? wildcards, joined with || and &amp;&amp; (&amp;&amp; binds tighter)"
+                  showSuggestion="true" filterSuggests="false" autocomplete="false"
+                  suggest="onTriggerFilterSuggest" suggestionItemSelected="onTriggerFilterSuggestionSelected"
+                  change="onTriggerFilterChange"/>
+           <Text text="Wildcards * and ?, joined with || and &amp;&amp; (&amp;&amp; binds tighter)"
+                 class="sapUiTinyMarginTop"/>
+           <HBox alignItems="Center" justifyContent="SpaceBetween" class="sapUiSmallMarginTop">
+             <ObjectStatus id="triggerFilterCount"/>
+             <Button text="Clear" press="onTriggerFilterClear" tooltip="Uncheck all triggers and clear the expression"/>
+           </HBox>
+         </VBox>
+       </Popover>
      </dependents>
      <customHeader>
        <Bar id="otb1" >
@@ -126,6 +154,10 @@
             <Label id="dateLabel" />
           </contentLeft>
           <contentMiddle>
+            <!-- Opens the trigger filter popover; enabled by showEventInfo when the
+                 data has trigger results -->
+            <Button id="triggerFilterBtn" text="Filter" icon="sap-icon://filter" enabled="false"
+                    class="sapUiSmallMarginEnd" press="onPressTriggerFilter" />
             <Label text="GoToEvent:" labelFor="gotoEventInput" />
             <Input id="gotoEventInput" width="5em" type="Number" textAlign="Center" value="0"
                    tooltip="Go to event by index" change="onGotoEventSubmit" />

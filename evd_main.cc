@@ -376,6 +376,8 @@ void evd_run(FWProvider *prov, const std::string &baseDir = ".")
    auto massDialog = new InvMassDialog();
    eventMng->AddElement(massDialog);
 
+   eventMng->InitTriggers();
+
    auto deviator = std::make_shared<FWSelectionDeviator>();
    gEve->GetSelection()->SetDeviator(deviator);
    gEve->GetHighlight()->SetDeviator(deviator);

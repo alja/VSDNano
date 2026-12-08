@@ -3,6 +3,7 @@
 #include "FWProvider.h"
 #include "FWCollectionManager.h"
 #include "FWTriggerTable.h"
+#include "FWTriggerFilter.h"
 
 #include <ROOT/REveManager.hxx>
 #include <ROOT/REveSelection.hxx>
@@ -12,6 +13,7 @@
 
 #include <map>
 #include "TFile.h"
+#include "nlohmann/json.hpp"
 
 using namespace ROOT::Experimental;
 
@@ -94,6 +96,14 @@ void EventManager::autoplay_scheduler()
 
 void EventManager::PreviousEvent()
 {
+    if (m_triggerFilter && m_triggerFilter->Active())
+    {
+        Long64_t id = m_triggerFilter->Previous(m_event->GetEventIdx());
+        if (id >= 0)
+            GotoEvent(id);
+        return;
+    }
+
     int id;
     if (m_event->GetEventIdx() == 0)
     {
@@ -110,6 +120,14 @@ void EventManager::PreviousEvent()
 
 void EventManager::GotoEvent(int id)
 {
+    // with the trigger filter on, go to the passing event closest to id
+    if (m_triggerFilter && m_triggerFilter->Active())
+    {
+        Long64_t nearest = m_triggerFilter->Nearest(id);
+        if (nearest >= 0)
+            id = nearest;
+    }
+
     // Selection records point at collection item lists and item indices,
     // which are reused for the new event: without this the outline stays on
     // whatever item now has the selected index.
@@ -139,6 +157,14 @@ void EventManager::UpdateTitle()
 
 void EventManager::NextEvent()
 {
+    if (m_triggerFilter && m_triggerFilter->Active())
+    {
+        Long64_t id = m_triggerFilter->Next(m_event->GetEventIdx());
+        if (id >= 0)
+            GotoEvent(id);
+        return;
+    }
+
     int id = m_event->GetEventIdx() + 1;
     if (id == m_event->GetNumEvents())
     {
@@ -334,12 +360,56 @@ void EventManager::setDarkMode(bool x)
 int EventManager::WriteCoreJson(nlohmann::json &j, int rnr_offset)
 {
     int res = REveElement::WriteCoreJson(j, -1);
+    // The GUI shows the event info and filter state again with every change of
+    // this element (MyNewMain.controller.js), not only when a scene changes.
+    j["UT_PostStream"] = "UT_refresh_event_info";
     j["planeAngle"] = std::round(m_planeAngle * 100.0f) / 100.0f;
     j["rhoZDistortionStrength"] = m_rhoZDistortionStrength;
     j["rhoZDistortionRadius"] = m_rhoZDistortionRadius;
     j["rPhiDistortionStrength"] = m_rPhiDistortionStrength;
     j["rPhiDistortionRadius"] = m_rPhiDistortionRadius;
     j["darkMode"] = m_darkMode;
+    j["hasTriggers"] = m_triggerFilter != nullptr;
+    if (m_triggerFilter)
+    {
+        j["filterEnabled"] = m_triggerFilter->m_enabled;
+        j["filterExpr"] = m_triggerFilter->m_expr;
+        j["filterError"] = m_triggerFilter->m_error;
+        j["filterPassed"] = m_triggerFilter->NumPassed();
+    }
     return res;
 }
 void EventManager::FilterPublished(const char *data) {}
+
+void EventManager::InitTriggers()
+{
+    if (!m_event->HasTriggers())
+        return;
+
+    m_triggerFilter = new FWTriggerFilter();
+    m_triggerFilter->Load(m_event);
+    printf("EventManager::InitTriggers %zu triggers\n", m_triggerFilter->Names().size());
+
+    // The names, for the GUI's suggestions, in a child of their own: they are
+    // sent once, while WriteCoreJson is sent again with every event.
+    nlohmann::json names = m_triggerFilter->Names();
+    AddElement(new REveElement("TriggerList", names.dump()));
+}
+
+void EventManager::setTriggerFilter(const char *expr, bool enabled)
+{
+    if (!m_triggerFilter)
+        return;
+
+    m_triggerFilter->m_enabled = enabled;
+    m_triggerFilter->SetExpression(expr);
+    printf("EventManager::setTriggerFilter '%s' %s: %lld events pass %s\n", m_triggerFilter->m_expr.c_str(),
+           enabled ? "on" : "off", m_triggerFilter->NumPassed(), m_triggerFilter->m_error.c_str());
+
+    // stay on the current event if it passes, else go to the closest one that does
+    Long64_t cur = m_event->GetEventIdx();
+    if (m_triggerFilter->Active() && m_triggerFilter->NumPassed() > 0 && !m_triggerFilter->Passes(cur))
+        GotoEvent(cur);
+    else
+        StampObjProps();
+}
