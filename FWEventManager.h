@@ -11,6 +11,7 @@
 
 class CollectionManager;
 class FWProvider;
+class FWTriggerFilter;
 
 
 class EventManager : public ROOT::Experimental::REveElement
@@ -18,6 +19,7 @@ class EventManager : public ROOT::Experimental::REveElement
 private:
    CollectionManager    *m_collectionMng{nullptr};
    FWProvider           *m_event{nullptr};
+   FWTriggerFilter      *m_triggerFilter{nullptr}; // null if the data has no trigger results
    std::chrono::duration<double> m_deltaTime;
    std::thread *m_timerThread{nullptr};
    std::mutex m_mutex;
@@ -53,6 +55,10 @@ public:
 
    void playdelay(int x);
    void FilterPublished(const char* data);
+
+   // trigger filter (HLT / L1), see FWTriggerFilter.h
+   void InitTriggers();
+   void setTriggerFilter(const char *expr, bool enabled);
 
    // projections
    void setPlaneRotation(float angle, bool project = true);

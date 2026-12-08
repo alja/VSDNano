@@ -55,6 +55,11 @@ public:
 
    // columns of the table view, per item class
    virtual void SetupTables(ROOT::Experimental::REveTableViewInfo *) {}
+
+   // trigger results (HLT paths, L1 seeds), used by the trigger filter
+   virtual bool HasTriggers() { return false; }
+   // names of the triggers fired in event eventIdx; does not change the current event
+   virtual void GetFiredTriggers(Long64_t eventIdx, std::vector<std::string> &names) {}
 };
 
 #endif

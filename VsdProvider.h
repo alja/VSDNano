@@ -49,6 +49,9 @@ public:
     std::map<std::string, ColBranchInfo> cmap;
     TClass *vsdbase_class = TClass::GetClass<VsdBase>();
 
+    // "Triggers" branch, vector<string> with the names of the fired triggers
+    TBranchElement *m_triggerBranch{nullptr};
+
     nlohmann::json *m_config{nullptr}; // used by NanoProvider (bootstrap.C)
 
     virtual ~VsdProvider() {}
@@ -72,6 +75,12 @@ public:
             TBranchElement *bre = dynamic_cast<TBranchElement *>(br);
             printf("  %2d. name='%s' class='%s' ptr=%p mother_ptr=%p branch_class='%s' branch_element_ptr=%p\n",
                    ++i, br->GetName(), br->GetClassName(), br, br->GetMother(), br->ClassName(), bre);
+
+            if (bre && std::string(br->GetName()) == "Triggers")
+            {
+                m_triggerBranch = bre;
+                continue;
+            }
 
             if (bre && re.Match(br->GetClassName()))
             {
@@ -253,6 +262,19 @@ public:
     {
         for (auto vsd : RefColl(collection)->m_list)
             items.push_back(vsd);
+    }
+
+    bool HasTriggers() override { return m_triggerBranch != nullptr; }
+
+    void GetFiredTriggers(Long64_t eventIdx, std::vector<std::string> &names) override
+    {
+        names.clear();
+        if (!m_triggerBranch)
+            return;
+        // reads only this branch: the collections stay at the current event
+        m_triggerBranch->GetEntry(eventIdx);
+        if (auto fired = (std::vector<std::string> *)m_triggerBranch->GetObject())
+            names = *fired;
     }
 
     void SetupTables(ROOT::Experimental::REveTableViewInfo *tableInfo) override
