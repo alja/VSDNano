@@ -268,11 +268,18 @@ To make your own sample, copy `UserVsd.py`. For each event, `clear()` the vector
 | --- | --- | --- |
 | `UserVsd-Simple.py` | `UserVsd-Simple.root` | None (random events) |
 | `UserVsd-CaloTower.py` | `UserVsdTower.root` | None (random events) |
-| `UserVsd-NanoAOD.py` | `UserVsd-NanoAOD.root` | `data/BdToJpsiKShort.root` |
+| `UserVsd-NanoAOD.py` | `UserVsd-NanoAOD.root`, with the fired HLT and L1 triggers in `Triggers` | `data/BdToJpsiKShort.root` |
 | `UserVsd-GenPart.py` | Adds `GenParticles` to `UserVsd-NanoAOD.root` | `data/BdToJpsiKShort.root` |
 | `UserVsd-BdToJpsiKs.py` | Adds B0 to J/psi Ks branches to `UserVsd-NanoAOD.root` | `data/BdToJpsiKShort.root` |
 
 The NanoAOD input `data/BdToJpsiKShort.root` is not in the repo; you have to supply it. Run `UserVsd-NanoAOD.py` first, then the other two add branches to its output.
+
+The full NanoAOD file is 281 MB with 43875 events, but the scripts use only the first 100 events with a B0 to J/psi Ks vertex. [skim_nano.C](/skim_nano.C) keeps the first 500 such events with all their branches (4.6 MB), and the scripts produce the same `UserVsd-NanoAOD.root` from it:
+
+```bash
+mv data/BdToJpsiKShort.root data/BdToJpsiKShort-full.root
+root -l -b -q 'skim_nano.C("data/BdToJpsiKShort-full.root", "data/BdToJpsiKShort.root", 500)'
+```
 
 ## 4. Run evd_run
 
