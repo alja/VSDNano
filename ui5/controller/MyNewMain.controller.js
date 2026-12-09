@@ -3,9 +3,10 @@ sap.ui.define(['rootui5/eve7/controller/Main.controller',
                "sap/ui/core/mvc/XMLView",
                'sap/ui/core/Fragment',
                'sap/m/MenuItem',
+               'sap/m/CheckBox',
                'rootui5/eve7/lib/GlViewerRCore',
                'rootui5/eve7/controller/EveTable.controller'
-], function(MainController, EveManager, XMLView, Fragment, MenuItem, GlViewerRCore, EveTableController) {
+], function(MainController, EveManager, XMLView, Fragment, MenuItem, CheckBox, GlViewerRCore, EveTableController) {
    "use strict";
 
    // Cell text colours of the Table view in a dark theme; ROOT's eve.css sets
@@ -14,6 +15,15 @@ sap.ui.define(['rootui5/eve7/controller/Main.controller',
 .vsdTableCellPassDark { color: #e8e8e8; }
 .vsdTableCellFailDark { color: #7d7d7d; }
 `;
+
+   // Check boxes of the trigger filter popover; only those fired in the data are shown.
+   const kTypicalTriggers = [
+      "HLT_Dimuon0_Jpsi", "HLT_DoubleMu4_3_Jpsi", "HLT_DoubleMu4_Jpsi_Displaced", "HLT_Mu7p5_L2Mu2_Jpsi",
+      "HLT_DoubleMu4_3_LowMass", "HLT_Dimuon0_Upsilon_NoVertexing", "HLT_IsoMu24", "HLT_Mu50",
+      "HLT_Ele32_WPTight_Gsf", "HLT_DoubleEle25_CaloIdL_MW", "HLT_Photon200",
+      "HLT_PFJet500", "HLT_PFHT1050", "HLT_PFMET120_PFMHT120_IDTight",
+      "L1_SingleMu22", "L1_SingleMu7", "L1_DoubleMu0_SQ", "L1_DoubleMu0er1p5_SQ_OS_dR_Max1p4"
+   ];
 
    return MainController.extend("custom.MyNewMain", {
 
@@ -35,6 +45,17 @@ sap.ui.define(['rootui5/eve7/controller/Main.controller',
 let pthis = this;
          this.mgr.UT_refresh_invmass_dialog = function () {
             pthis.invMassDialogRefresh();
+         }
+         // EventManager changed (event, filter); before onEveManagerInit there is no fw2gui yet.
+         // Called while the scene changes are imported: an exception here would stop
+         // their import, and the server waits for the client before it sends more.
+         this.mgr.UT_refresh_event_info = function () {
+            if (!pthis.fw2gui) return;
+            try {
+               pthis.showEventInfo();
+            } catch (e) {
+               console.error("showEventInfo failed:", e);
+            }
          }
           
          elem.setHtmlText(title);
@@ -233,7 +254,162 @@ let pthis = this;
 
          this.byId("gotoEventInput").setValue(event);
 
+         // An exception in onEveManagerInit, which calls this, would also keep the
+         // Summary from registering for scene changes.
+         try {
+            this.showTriggerFilter(parseInt(nevents));
+         } catch (e) {
+            console.error("showTriggerFilter failed:", e);
+         }
+
          this.applyDarkMode(!!this.fw2gui.darkMode);
+      },
+
+      /** Trigger filter state, kept on the server (EventManager::setTriggerFilter). */
+      showTriggerFilter: function(nevents) {
+         let gui = this.fw2gui;
+         let btn = this.byId("triggerFilterBtn");
+
+         if (!gui.hasTriggers) {
+            btn.setEnabled(false).setTooltip("No trigger results (Triggers branch) in this file");
+            return;
+         }
+         btn.setEnabled(true).setTooltip("Only show events that pass a trigger filter");
+
+         if (!this.triggerNames) {
+            let list = gui.childs.find(c => c.fName == "TriggerList");
+            this.triggerNames = list ? JSON.parse(list.fTitle).sort() : [];
+            this.makeTypicalTriggerBoxes();
+         }
+
+         let active = gui.filterEnabled && gui.filterExpr && !gui.filterError;
+         btn.setText(active ? "Filter " + gui.filterPassed + "/" + nevents : "Filter");
+         btn.setType(active ? "Emphasized" : "Default");
+
+         this.byId("triggerFilterEnable").setState(gui.filterEnabled);
+         // only when the server's expression changed, so that typing is not overwritten
+         if (gui.filterExpr !== this.shownFilterExpr) {
+            this.shownFilterExpr = gui.filterExpr;
+            this.setTriggerFilterControls(gui.filterExpr);
+         }
+
+         // the check boxes are valid names, so an error is in the typed expression
+         let input = this.byId("triggerFilterInput");
+         if (gui.filterError) {
+            input.setValueState("Error").setValueStateText(gui.filterError);
+         } else if (input.getValueState() == "Error" && !this.badFilterChars) {
+            input.setValueState("None");
+         }
+
+         let count = this.byId("triggerFilterCount");
+         if (active) {
+            count.setText(gui.filterPassed ? gui.filterPassed + "/" + nevents + " events pass" : "No event passes");
+            count.setState(gui.filterPassed ? "None" : "Error");
+         } else {
+            count.setText("");
+         }
+      },
+
+      /** One check box per typical trigger fired in the data. */
+      makeTypicalTriggerBoxes: function() {
+         let box = this.byId("typicalTriggerBox");
+         let present = new Set(this.triggerNames);
+         this.typicalTriggerBoxes = [];
+         for (let name of kTypicalTriggers) {
+            if (!present.has(name)) continue;
+            let cb = new CheckBox({ text: name, select: this.onTriggerFilterChange.bind(this) });
+            box.addItem(cb);
+            this.typicalTriggerBoxes.push(cb);
+         }
+         if (!this.typicalTriggerBoxes.length)
+            box.addItem(new sap.m.Text({ text: "None of them is in this file" }));
+      },
+
+      /** Splits the server's expression into the check boxes and the typed rest. */
+      setTriggerFilterControls: function(expr) {
+         let terms = expr ? expr.split("||").map(t => t.trim()) : [];
+         let checked = new Set();
+         for (let cb of this.typicalTriggerBoxes) {
+            let on = terms.includes(cb.getText());
+            cb.setSelected(on);
+            if (on) checked.add(cb.getText());
+         }
+         this.byId("triggerFilterInput").setValue(terms.filter(t => !checked.has(t)).join(" || "));
+      },
+
+      onPressTriggerFilter: function(oEvent) {
+         this.byId("triggerFilterPopover").openBy(oEvent.getSource());
+      },
+
+      /** The checked triggers and the typed expression, joined with ||. */
+      onTriggerFilterChange: function(oEvent) {
+         let input = this.byId("triggerFilterInput"), enable = this.byId("triggerFilterEnable");
+         let typed = input.getValue().trim();
+
+         // only these characters, so that the expression can go into the MIR string as it is
+         this.badFilterChars = /[^A-Za-z0-9_*?|& ]/.test(typed);
+         if (this.badFilterChars) {
+            input.setValueState("Error").setValueStateText("Use only trigger names, * ? wildcards, || and &&");
+            return;
+         }
+         input.setValueState("None");
+
+         let terms = this.typicalTriggerBoxes.filter(cb => cb.getSelected()).map(cb => cb.getText());
+         if (typed) terms.push(typed);
+         let expr = terms.join(" || ");
+
+         // choosing triggers switches the filter on
+         if (oEvent.getSource() !== enable && expr)
+            enable.setState(true);
+
+         this.sendTriggerFilter(expr, enable.getState());
+      },
+
+      onTriggerFilterClear: function() {
+         this.typicalTriggerBoxes.forEach(cb => cb.setSelected(false));
+         this.byId("triggerFilterInput").setValue("").setValueState("None");
+         this.badFilterChars = false;
+         this.sendTriggerFilter("", false);
+      },
+
+      sendTriggerFilter: function(expr, enabled) {
+         this.mgr.SendMIR("setTriggerFilter(\"" + expr + "\", " + enabled + ")",
+                          this.fw2gui.fElementId, "EventManager");
+      },
+
+      /** Suggest names for the last pattern of the expression, the part after its last || or &&. */
+      onTriggerFilterSuggest: function(oEvent) {
+         let input = oEvent.getSource();
+         let value = oEvent.getParameter("suggestValue") || "";
+         // the typed text; while moving through the list, the field shows the focused name instead
+         this.suggestedFilterValue = value;
+         let word = value.split(/\|\||&&/).pop().trim();
+
+         input.destroySuggestionItems();
+         if (!word || !this.triggerNames) return;
+
+         // the pattern anywhere in the name, ignoring case
+         let re;
+         try {
+            re = new RegExp(word.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, "."), "i");
+         } catch (e) {
+            return;
+         }
+         let n = 0;
+         for (let name of this.triggerNames) {
+            if (!re.test(name)) continue;
+            input.addSuggestionItem(new sap.ui.core.Item({ text: name }));
+            if (++n == 50) break;
+         }
+      },
+
+      /** Put the chosen name in place of the last pattern, keeping the rest of the expression. */
+      onTriggerFilterSuggestionSelected: function(oEvent) {
+         let item = oEvent.getParameter("selectedItem");
+         if (!item) return;
+         // setting the value here makes the Input keep it instead of the item text
+         let m = (this.suggestedFilterValue || "").match(/^(.*(\|\||&&))/);
+         oEvent.getSource().setValue(m ? m[1] + " " + item.getText() : item.getText());
       },
 
       /** Dark mode is kept on the server (EventManager::setDarkMode), which also

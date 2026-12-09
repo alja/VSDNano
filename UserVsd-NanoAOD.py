@@ -6,6 +6,26 @@ import time
 
 ROOT.gSystem.Load("libVsdDict.so")
 
+ROOT.gInterpreter.Declare("""
+#include <memory>
+struct VsdTriggerReader
+{
+   std::vector<std::string> m_names;
+   std::unique_ptr<Bool_t[]> m_fired;
+   VsdTriggerReader(TTree *tree, const std::vector<std::string> &names) : m_names(names), m_fired(new Bool_t[names.size()])
+   {
+      for (size_t i = 0; i < m_names.size(); ++i)
+         tree->SetBranchAddress(m_names[i].c_str(), &m_fired[i]);
+   }
+   // appends the names of the triggers fired in the current entry
+   void Fill(std::vector<std::string> &out) const
+   {
+      for (size_t i = 0; i < m_names.size(); ++i)
+         if (m_fired[i]) out.push_back(m_names[i]);
+   }
+};
+""")
+
 nano_file = ROOT.TFile.Open("data/BdToJpsiKShort.root")
 nano_tree = nano_file.Get("Events")
 n_entries = nano_tree.GetEntries()
@@ -38,8 +58,15 @@ for branch in [
     "nJet", "Jet_pt", "Jet_eta", "Jet_phi", "Jet_chHEF", "Jet_neHEF",
     "PV_x", "PV_y", "PV_z",
     "run", "luminosityBlock", "event",
+    "HLT_*", "L1_*",
 ]:
     nano_tree.SetBranchStatus(branch, 1)
+
+# HLT paths and L1 seeds, one Bool_t branch each
+trigger_names = [b.GetName() for b in nano_tree.GetListOfBranches()
+                 if b.GetName().startswith(("HLT_", "L1_"))]
+print(f"{len(trigger_names)} HLT/L1 trigger branches")
+trigger_reader = ROOT.VsdTriggerReader(nano_tree, ROOT.std.vector('std::string')(trigger_names))
 
 vsd_file = ROOT.TFile("UserVsd-NanoAOD.root", "RECREATE")
 vsd_tree = ROOT.TTree("VSD", "NanoAOD -> VSD")
@@ -63,6 +90,10 @@ jet_br.SetTitle(json.dumps({
 ei_vec = ROOT.std.vector('VsdEventInfo')()
 vsd_tree.Branch("EventInfo", ei_vec)
 
+# --- Triggers: names of the HLT paths and L1 seeds fired in the event ---
+trig_vec = ROOT.std.vector('std::string')()
+vsd_tree.Branch("Triggers", trig_vec)
+
 def progress_bar(i, total, t0, width=40):
     frac = (i + 1) / total
     filled = int(width * frac)
@@ -83,6 +114,7 @@ for sel_i, idx in enumerate(selected_entries):
     muon_vec.clear()
     jet_vec.clear()
     ei_vec.clear()
+    trig_vec.clear()
 
     for i in range(nano_tree.nMuon):
         pt        = nano_tree.Muon_pt[i]
@@ -114,6 +146,8 @@ for sel_i, idx in enumerate(selected_entries):
     ei_vec.push_back(ROOT.VsdEventInfo(
         nano_tree.run, nano_tree.luminosityBlock, nano_tree.event
     ))
+
+    trigger_reader.Fill(trig_vec)
 
     vsd_tree.Fill()
 
