@@ -63,8 +63,17 @@ public:
    // trigger bits, e.g. HLT_IsoMu24; a provider without them keeps the defaults
    virtual bool HasTriggers() { return false; }
 
+   // names of all trigger bits, known without reading the events; empty if the
+   // provider has no such list (EventManager then reads the fired triggers of
+   // all events at startup, for the GUI's suggestions)
+   virtual void GetTriggerNames(std::vector<std::string> &names) { names.clear(); }
+
    // names of the triggers that fired in the event at eventIdx
    virtual void GetFiredTriggers(Long64_t /*eventIdx*/, std::vector<std::string> &names) { names.clear(); }
+
+   // called before GetFiredTriggers() is asked for every event (the trigger
+   // filter), so that a provider can read them all at once
+   virtual void LoadAllTriggers() {}
 };
 
 #endif

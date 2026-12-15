@@ -11,6 +11,7 @@
 #include <ROOT/REveViewer.hxx>
 #include "FWColorPalette.h"
 
+#include <chrono>
 #include <map>
 #include "TFile.h"
 #include "nlohmann/json.hpp"
@@ -388,19 +389,40 @@ void EventManager::InitTriggers()
         return;
 
     m_triggerFilter = new FWTriggerFilter();
-    m_triggerFilter->Load(m_event);
-    printf("EventManager::InitTriggers %zu triggers\n", m_triggerFilter->Names().size());
 
-    // The names, for the GUI's suggestions, in a child of their own: they are
-    // sent once, while WriteCoreJson is sent again with every event.
-    nlohmann::json names = m_triggerFilter->Names();
-    AddElement(new REveElement("TriggerList", names.dump()));
+    // The names for the GUI's suggestions. A provider that lists its trigger
+    // bits gives them without reading the events, and the fired triggers of all
+    // events are read only when the filter is first used (setTriggerFilter).
+    // Otherwise they are read now, and the names are those fired in some event.
+    std::vector<std::string> names;
+    m_event->GetTriggerNames(names);
+    if (names.empty())
+    {
+        m_triggerFilter->Load(m_event);
+        names = m_triggerFilter->Names();
+    }
+    printf("EventManager::InitTriggers %zu triggers%s\n", names.size(),
+           m_triggerFilter->Loaded() ? "" : ", the filter reads all events when it is first used");
+
+    // The names in a child of their own: they are sent once, while
+    // WriteCoreJson is sent again with every event.
+    nlohmann::json jnames = names;
+    AddElement(new REveElement("TriggerList", jnames.dump()));
 }
 
 void EventManager::setTriggerFilter(const char *expr, bool enabled)
 {
     if (!m_triggerFilter)
         return;
+
+    // the fired triggers of all events, read on the first use of the filter
+    if (!m_triggerFilter->Loaded() && expr && std::string(expr).find_first_not_of(' ') != std::string::npos)
+    {
+        auto t0 = std::chrono::steady_clock::now();
+        m_triggerFilter->Load(m_event);
+        printf("EventManager::setTriggerFilter: fired triggers of %lld events read in %.1f s\n",
+               m_event->GetNumEvents(), std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    }
 
     m_triggerFilter->m_enabled = enabled;
     m_triggerFilter->SetExpression(expr);

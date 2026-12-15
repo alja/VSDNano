@@ -31,6 +31,9 @@ public:
    // Reads the fired triggers of all events.
    void Load(FWProvider *prov)
    {
+      prov->LoadAllTriggers();
+      m_names.clear();
+      m_fired.clear();
       std::unordered_map<std::string, int> ids;
       std::vector<std::string> fired;
       Long64_t n = prov->GetNumEvents();
@@ -46,7 +49,11 @@ public:
             m_fired[e].push_back(it->second);
          }
       }
+      m_loaded = true;
    }
+
+   // whether Load() has run
+   bool Loaded() const { return m_loaded; }
 
    // all triggers fired in at least one event
    const std::vector<std::string> &Names() const { return m_names; }
@@ -137,6 +144,7 @@ private:
    std::vector<std::string>      m_names;  // trigger names, indexed by id
    std::vector<std::vector<int>> m_fired;  // per event, ids of the fired triggers
    std::vector<Long64_t>         m_passed; // passing events, sorted
+   bool                          m_loaded{false};
 
    static bool IsPatternChar(char c) { return std::isalnum((unsigned char)c) || c == '_' || c == '*' || c == '?'; }
 
